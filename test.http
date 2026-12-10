@@ -1,36 +1,156 @@
-GET http://localhost:8080/hello-world
-###
-GET http://localhost:8080/user/new
+@host = http://localhost:8080
 
 ### Ping
-GET http://localhost:8080/api/ping
+GET {{host}}/api/ping
 
-
-### Get all tasks
-GET http://localhost:8080/api/tasks
-
-
-### Create task
-POST http://localhost:8080/api/tasks
+### Create a school
+POST {{host}}/api/schools
 Content-Type: application/json
 
 {
-  "title": "Nauczyć się REST API w Spring Boot"
+  "name": "Szkoła Podstawowa nr 1",
+  "address": "ul. Szkolna 5, 00-001 Warszawa",
+  "dateOfConstruction": "2000-09-01",
+  "type": "PRIMARY"
 }
 
+> {% client.global.set("schoolId", response.body.id); %}
 
-### Create invalid task
-POST http://localhost:8080/api/tasks
+### List schools
+GET {{host}}/api/schools?page=0&size=20
+
+### Get the school
+GET {{host}}/api/schools/{{schoolId}}
+
+### Update the school
+PUT {{host}}/api/schools/{{schoolId}}
 Content-Type: application/json
 
 {
-  "title": ""
+  "name": "Szkoła Podstawowa nr 1",
+  "address": "ul. Szkolna 7, 00-001 Warszawa",
+  "dateOfConstruction": "2000-09-01",
+  "type": "PRIMARY"
 }
 
+### Create a teacher
+POST {{host}}/api/users
+Content-Type: application/json
 
-### Mark task as done
-PATCH http://localhost:8080/api/tasks/1/done
+{
+  "firstName": "Anna",
+  "lastName": "Nowak",
+  "email": "anna.nowak@example.org",
+  "role": "TEACHER",
+  "dateOfBirth": "1980-03-04",
+  "schoolId": "{{schoolId}}"
+}
 
+> {% client.global.set("teacherId", response.body.id); %}
 
-### Mark non-existing task as done
-PATCH http://localhost:8080/api/tasks/999/done
+### Create a student
+POST {{host}}/api/users
+Content-Type: application/json
+
+{
+  "firstName": "Jan",
+  "lastName": "Kowalski",
+  "email": "jan.kowalski@example.org",
+  "role": "STUDENT",
+  "dateOfBirth": "2012-01-15",
+  "schoolId": "{{schoolId}}"
+}
+
+> {% client.global.set("studentId", response.body.id); %}
+
+### List users
+GET {{host}}/api/users?page=0&size=20
+
+### Get the student
+GET {{host}}/api/users/{{studentId}}
+
+### Update the student
+PUT {{host}}/api/users/{{studentId}}
+Content-Type: application/json
+
+{
+  "firstName": "Jan",
+  "lastName": "Kowalski",
+  "email": "jan.k@example.org",
+  "role": "STUDENT",
+  "dateOfBirth": "2012-01-15",
+  "schoolId": "{{schoolId}}"
+}
+
+### Create a subject with the student enrolled
+POST {{host}}/api/subjects
+Content-Type: application/json
+
+{
+  "name": "Matematyka",
+  "teacherId": "{{teacherId}}",
+  "studentIds": ["{{studentId}}"]
+}
+
+> {% client.global.set("subjectId", response.body.id); %}
+
+### List subjects
+GET {{host}}/api/subjects?page=0&size=20
+
+### Get the subject
+GET {{host}}/api/subjects/{{subjectId}}
+
+### Update the subject
+PUT {{host}}/api/subjects/{{subjectId}}
+Content-Type: application/json
+
+{
+  "name": "Matematyka rozszerzona",
+  "teacherId": "{{teacherId}}",
+  "studentIds": ["{{studentId}}"]
+}
+
+### Create a grade
+POST {{host}}/api/grades
+Content-Type: application/json
+
+{
+  "score": "B",
+  "dateOfScore": "2026-09-10",
+  "studentId": "{{studentId}}",
+  "subjectId": "{{subjectId}}"
+}
+
+> {% client.global.set("gradeId", response.body.id); %}
+
+### List grades
+GET {{host}}/api/grades?page=0&size=20
+
+### Get the grade
+GET {{host}}/api/grades/{{gradeId}}
+
+### Update the grade
+PUT {{host}}/api/grades/{{gradeId}}
+Content-Type: application/json
+
+{
+  "score": "A",
+  "dateOfScore": "2026-09-10",
+  "studentId": "{{studentId}}",
+  "subjectId": "{{subjectId}}"
+}
+
+### Delete the grade
+DELETE {{host}}/api/grades/{{gradeId}}
+
+### Delete the subject
+DELETE {{host}}/api/subjects/{{subjectId}}
+
+### Delete the student
+DELETE {{host}}/api/users/{{studentId}}
+
+### Delete the teacher
+DELETE {{host}}/api/users/{{teacherId}}
+
+### Delete the school
+DELETE {{host}}/api/schools/{{schoolId}}

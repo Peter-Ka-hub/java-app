@@ -31,6 +31,7 @@ openApiGenerate {
 			"interfaceOnly" to "true",
 			"useTags" to "true",
 			"useSpringBoot4" to "true",
+			"useSpringBuiltInValidation" to "true",
 			"useJakartaEe" to "true",
 			"skipDefaultInterface" to "true",
 			"openApiNullable" to "false",
@@ -52,10 +53,15 @@ tasks.named("compileJava") {
 }
 
 val mapstructVersion = "1.6.3"
+
+dependencyManagement {
+	imports {
+		mavenBom("org.springframework.modulith:spring-modulith-bom:2.0.10")
+	}
+}
+
 dependencies {
-	implementation("org.mapstruct:mapstruct:${mapstructVersion}")
-	annotationProcessor("org.mapstruct:mapstruct-processor:$mapstructVersion")
-	annotationProcessor("org.projectlombok:lombok-mapstruct-binding:0.2.0")
+	implementation("org.mapstruct:mapstruct:$mapstructVersion")
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.0")
 	implementation("org.springframework.boot:spring-boot-h2console")
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
@@ -64,17 +70,16 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-restclient")
 	implementation("org.springframework.boot:spring-boot-starter-validation")
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
-	compileOnly("org.projectlombok:lombok")
+	implementation("org.springframework.modulith:spring-modulith-api")
 	runtimeOnly("com.h2database:h2")
+
+	compileOnly("org.projectlombok:lombok")
 	annotationProcessor("org.projectlombok:lombok")
-	testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
-	testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
-	testImplementation("org.springframework.boot:spring-boot-starter-liquibase-test")
-	testImplementation("org.springframework.boot:spring-boot-starter-restclient-test")
-	testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
+	annotationProcessor("org.projectlombok:lombok-mapstruct-binding:0.2.0")
+	annotationProcessor("org.mapstruct:mapstruct-processor:$mapstructVersion")
+
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
-	testImplementation("org.springframework.boot:spring-boot-testcontainers")
-	testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+	testImplementation("org.springframework.modulith:spring-modulith-core")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
