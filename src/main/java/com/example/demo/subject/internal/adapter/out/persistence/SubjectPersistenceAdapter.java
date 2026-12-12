@@ -2,6 +2,7 @@ package com.example.demo.subject.internal.adapter.out.persistence;
 
 import com.example.demo.subject.internal.application.port.out.SubjectRepository;
 import com.example.demo.subject.internal.domain.Subject;
+import com.example.demo.shared.Actor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -17,13 +18,13 @@ class SubjectPersistenceAdapter implements SubjectRepository {
     private final SubjectJpaRepository jpa;
 
     @Override
-    public Page<Subject> findAll(Pageable pageable) {
-        return jpa.findAll(pageable).map(SubjectPersistenceAdapter::toDomain);
+    public Page<Subject> findAll(Actor actor, Pageable pageable) {
+        return jpa.findVisible(actor.schoolId(), actor.id(), actor.role().name(), pageable).map(SubjectPersistenceAdapter::toDomain);
     }
 
     @Override
-    public Optional<Subject> findById(UUID id) {
-        return jpa.findById(id).map(SubjectPersistenceAdapter::toDomain);
+    public Optional<Subject> findById(Actor actor, UUID id) {
+        return jpa.findVisible(actor.schoolId(), actor.id(), actor.role().name(), id).map(SubjectPersistenceAdapter::toDomain);
     }
 
     @Override

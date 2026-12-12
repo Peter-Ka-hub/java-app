@@ -1,0 +1,6 @@
+spring:
+  liquibase:
+    contexts: test
+app:
+  auth:
+    jwt-key: dGVzdC1vbmx5LWtleS1kby1ub3QtdXNlLWZvci1wcm9kdWN0aW9u

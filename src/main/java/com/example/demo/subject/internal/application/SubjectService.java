@@ -1,5 +1,7 @@
 package com.example.demo.subject.internal.application;
 
+import com.example.demo.school.SchoolApi;
+import com.example.demo.shared.Actor;
 import com.example.demo.shared.NotFoundException;
 import com.example.demo.subject.SubjectApi;
 import com.example.demo.subject.internal.application.port.out.SubjectRepository;
@@ -22,46 +24,50 @@ import java.util.UUID;
 public class SubjectService implements SubjectApi {
     private final SubjectRepository subjects;
     private final UserApi users;
+    private final SchoolApi schools;
 
-    public Page<Subject> findAll(Pageable pageable) {
-        return subjects.findAll(pageable);
+    public Page<Subject> findAll(Actor actor, Pageable pageable) {
+        return subjects.findAll(actor, pageable);
     }
 
-    public Subject get(UUID id) {
-        return subjects.findById(id).orElseThrow(() -> new NotFoundException("Subject not found: " + id));
+    public Subject get(Actor actor, UUID id) {
+        return subjects.findById(actor, id).orElseThrow(() -> new NotFoundException("Subject not found: " + id));
     }
 
     @Override
-    public boolean hasStudent(UUID subjectId, UUID studentId) {
-        return get(subjectId).hasStudent(studentId);
+    public boolean hasStudent(Actor actor, UUID subjectId, UUID studentId) {
+        return get(actor, subjectId).hasStudent(studentId);
     }
 
     @Transactional
-    public Subject create(SubjectCommand command) {
-        return subjects.save(prepare(null, command));
+    public Subject create(Actor actor, SubjectCommand command) {
+        schools.lock(actor.schoolId());
+        return subjects.save(prepare(actor, null, command));
     }
 
     @Transactional
-    public Subject update(UUID id, SubjectCommand command) {
-        Subject subject = get(id);
-        return subjects.save(prepare(subject.id(), command));
+    public Subject update(Actor actor, UUID id, SubjectCommand command) {
+        schools.lock(actor.schoolId());
+        Subject subject = get(actor, id);
+        return subjects.save(prepare(actor, subject.id(), command));
     }
 
     @Transactional
-    public void delete(UUID id) {
-        subjects.deleteById(get(id).id());
+    public void delete(Actor actor, UUID id) {
+        schools.lock(actor.schoolId());
+        subjects.deleteById(get(actor, id).id());
     }
 
-    private Subject prepare(UUID id, SubjectCommand command) {
+    private Subject prepare(Actor actor, UUID id, SubjectCommand command) {
         UUID teacherId = command.teacherId();
-        UserSummary teacher = users.findById(teacherId)
+        UserSummary teacher = users.findById(teacherId, actor.schoolId())
                 .orElseThrow(() -> new NotFoundException("Teacher not found: " + teacherId));
         if (teacher.role() != UserRole.TEACHER) {
             throw new IllegalArgumentException("User " + teacherId + " is not a TEACHER");
         }
 
         Set<UUID> students = command.studentIds();
-        if (students != null && !users.allExist(students)) {
+        if (students != null && !users.allExist(students, actor.schoolId())) {
             throw new NotFoundException("Some students do not exist");
         }
 

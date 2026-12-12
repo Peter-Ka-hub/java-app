@@ -1,8 +1,24 @@
 spring:
   application:
     name: demo
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
 springdoc:
   api-docs:
     enabled: true
   swagger-ui:
     url: /openapi.json
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+app:
+  auth:
+    jwt-key: ${JWT_SIGNING_KEY}

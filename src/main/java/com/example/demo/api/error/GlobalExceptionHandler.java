@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -27,11 +29,24 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), List.of(), req);
     }
 
-    @ExceptionHandler({IllegalArgumentException.class,
-            MethodArgumentTypeMismatchException.class,
-            HttpMessageNotReadableException.class})
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiErrorResponse> handleAuthentication(HttpServletRequest req) {
+        return build(HttpStatus.UNAUTHORIZED, "Missing or invalid credentials", List.of(), req);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiErrorResponse> handleAccessDenied(HttpServletRequest req) {
+        return build(HttpStatus.FORBIDDEN, "Operation not permitted", List.of(), req);
+    }
+
+    @ExceptionHandler({IllegalArgumentException.class, MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ApiErrorResponse> handleBadRequest(Exception ex, HttpServletRequest req) {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), List.of(), req);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleUnreadableBody(HttpServletRequest req) {
+        return build(HttpStatus.BAD_REQUEST, "Invalid request body", List.of(), req);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -52,7 +67,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiErrorResponse> handleConflict(DataIntegrityViolationException ex, HttpServletRequest req) {
-        log.warn("Data integrity violation", ex);
+        log.warn("Data integrity violation on {} {}", req.getMethod(), req.getRequestURI());
         return build(HttpStatus.CONFLICT, "Data integrity violation", List.of(), req);
     }
 

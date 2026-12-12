@@ -1,6 +1,7 @@
 package com.example.demo.user.internal.service;
 
 import com.example.demo.school.SchoolApi;
+import com.example.demo.shared.Actor;
 import com.example.demo.shared.NotFoundException;
 import com.example.demo.user.UserApi;
 import com.example.demo.user.UserSummary;
@@ -9,9 +10,11 @@ import com.example.demo.user.internal.persistence.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -22,57 +25,70 @@ import java.util.UUID;
 public class UserService implements UserApi {
     private final UserRepository users;
     private final SchoolApi schools;
+    private final PasswordEncoder passwords;
 
     @Override
-    public boolean exists(UUID userId) {
-        return users.existsById(userId);
-    }
-
-    @Override
-    public Optional<UserSummary> findById(UUID userId) {
-        return users.findById(userId).map(user -> new UserSummary(user.getRole()));
+    public boolean exists(UUID userId, UUID schoolId) {
+        return users.existsByIdAndSchoolId(userId, schoolId);
     }
 
     @Override
-    public boolean allExist(Set<UUID> userIds) {
-        return users.findAllById(userIds).size() == userIds.size();
+    public Optional<UserSummary> findById(UUID userId, UUID schoolId) {
+        return users.findByIdAndSchoolId(userId, schoolId).map(user -> new UserSummary(user.getRole()));
     }
 
-    public Page<UserData> findAll(Pageable pageable) {
-        return users.findAll(pageable).map(UserService::toData);
+    @Override
+    public boolean allExist(Set<UUID> userIds, UUID schoolId) {
+        return userIds.isEmpty() || users.countByIdInAndSchoolId(userIds, schoolId) == userIds.size();
     }
 
-    public UserData get(UUID id) {
-        return toData(findOrThrow(id));
+    public Page<UserData> findAll(Actor actor, Pageable pageable) {
+        return users.findVisible(actor.schoolId(), actor.id(), actor.role().name(), pageable).map(UserService::toData);
+    }
+
+    public UserData get(Actor actor, UUID id) {
+        return users.findVisible(actor.schoolId(), actor.id(), actor.role().name(), id)
+                .map(UserService::toData)
+                .orElseThrow(() -> new NotFoundException("User not found: " + id));
     }
 
     @Transactional
-    public UserData create(UserData data) {
-        User user = new User();
-        apply(user, data);
+    public UserData create(Actor actor, UserData data, String password) {
+        schools.lock(actor.schoolId());
+        var user = new User();
+        user.setSchoolId(actor.schoolId());
+        apply(user, data, password);
         return toData(users.save(user));
     }
 
     @Transactional
-    public UserData update(UUID id, UserData data) {
-        User user = findOrThrow(id);
-        apply(user, data);
+    public UserData update(Actor actor, UUID id, UserData data, String password) {
+        schools.lock(actor.schoolId());
+        User user = findOrThrow(actor, id);
+        apply(user, data, password);
         return toData(user);
     }
 
     @Transactional
-    public void delete(UUID id) {
-        users.delete(findOrThrow(id));
+    public void delete(Actor actor, UUID id) {
+        schools.lock(actor.schoolId());
+        users.delete(findOrThrow(actor, id));
     }
 
-    private User findOrThrow(UUID id) {
-        return users.findById(id).orElseThrow(() -> new NotFoundException("User not found: " + id));
+    private User findOrThrow(Actor actor, UUID id) {
+        return users.findByIdAndSchoolId(id, actor.schoolId())
+                .orElseThrow(() -> new NotFoundException("User not found: " + id));
     }
 
-    private void apply(User user, UserData data) {
-        UUID schoolId = data.schoolId();
-        if (schoolId != null && !schools.exists(schoolId)) {
-            throw new NotFoundException("School not found: " + schoolId);
+    private void apply(User user, UserData data, String password) {
+        if (data.schoolId() != null && !data.schoolId().equals(user.getSchoolId())) {
+            throw new NotFoundException("School not found: " + data.schoolId());
+        }
+        if (password != null) {
+            user.setPasswordHash(passwords.encode(password));
+        }
+        if (password != null || !Objects.equals(user.getEmail(), data.email()) || user.getRole() != data.role()) {
+            user.setAuthVersion(UUID.randomUUID());
         }
 
         user.setFirstName(data.firstName());
@@ -80,7 +96,6 @@ public class UserService implements UserApi {
         user.setRole(data.role());
         user.setDateOfBirth(data.dateOfBirth());
         user.setEmail(data.email());
-        user.setSchoolId(schoolId);
     }
 
     private static UserData toData(User user) {

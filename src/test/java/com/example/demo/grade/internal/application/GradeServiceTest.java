@@ -4,6 +4,8 @@ import com.example.demo.grade.internal.application.port.out.GradeRepository;
 import com.example.demo.grade.internal.domain.Grade;
 import com.example.demo.grade.internal.domain.Score;
 import com.example.demo.shared.NotFoundException;
+import com.example.demo.shared.Actor;
+import com.example.demo.school.SchoolApi;
 import com.example.demo.subject.SubjectApi;
 import com.example.demo.user.UserApi;
 import org.junit.jupiter.api.Test;
@@ -19,10 +21,12 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class GradeServiceTest {
+    private final Actor actor = new Actor(UUID.randomUUID(), UUID.randomUUID(), Actor.Role.ADMIN);
+    private final SchoolApi schools = mock(SchoolApi.class);
     private final GradeRepository grades = mock(GradeRepository.class);
     private final UserApi users = mock(UserApi.class);
     private final SubjectApi subjects = mock(SubjectApi.class);
-    private final GradeService service = new GradeService(grades, users, subjects);
+    private final GradeService service = new GradeService(grades, users, schools, subjects);
     private final UUID student = UUID.randomUUID();
     private final UUID subject = UUID.randomUUID();
     private final LocalDate date = LocalDate.of(2026, 9, 10);
@@ -31,29 +35,29 @@ class GradeServiceTest {
     @Test
     void createsUsingTheIdAssignedByPersistence() {
         Grade saved = new Grade(UUID.randomUUID(), Score.B, date, student, subject);
-        when(users.exists(student)).thenReturn(true);
-        when(subjects.hasStudent(subject, student)).thenReturn(true);
+        when(users.exists(student, actor.schoolId())).thenReturn(true);
+        when(subjects.hasStudent(actor, subject, student)).thenReturn(true);
         when(grades.save(new Grade(null, Score.B, date, student, subject))).thenReturn(saved);
 
-        assertThat(service.create(command)).isEqualTo(saved);
+        assertThat(service.create(actor, command)).isEqualTo(saved);
     }
 
     @Test
     void replacesAllFieldsOfTheExistingGrade() {
         UUID id = UUID.randomUUID();
         Grade updated = new Grade(id, Score.B, date, student, subject);
-        when(grades.findById(id)).thenReturn(Optional.of(
+        when(grades.findById(actor, id)).thenReturn(Optional.of(
                 new Grade(id, Score.A, date.minusDays(1), UUID.randomUUID(), UUID.randomUUID())));
-        when(users.exists(student)).thenReturn(true);
-        when(subjects.hasStudent(subject, student)).thenReturn(true);
+        when(users.exists(student, actor.schoolId())).thenReturn(true);
+        when(subjects.hasStudent(actor, subject, student)).thenReturn(true);
         when(grades.save(updated)).thenReturn(updated);
 
-        assertThat(service.update(id, command)).isEqualTo(updated);
+        assertThat(service.update(actor, id, command)).isEqualTo(updated);
     }
 
     @Test
     void checksForTheStudentBeforeLookingUpTheSubject() {
-        assertThatThrownBy(() -> service.create(command))
+        assertThatThrownBy(() -> service.create(actor, command))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("Student not found: " + student);
 
@@ -62,9 +66,9 @@ class GradeServiceTest {
 
     @Test
     void rejectsUnenrolledStudentsWithoutSaving() {
-        when(users.exists(student)).thenReturn(true);
+        when(users.exists(student, actor.schoolId())).thenReturn(true);
 
-        assertThatThrownBy(() -> service.create(command))
+        assertThatThrownBy(() -> service.create(actor, command))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Student is not enrolled in subject " + subject);
 
