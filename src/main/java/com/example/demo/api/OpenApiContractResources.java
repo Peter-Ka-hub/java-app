@@ -7,7 +7,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration(proxyBeanMethods = false)
 @Profile("dev & !prod")
-class OpenApiResource implements WebMvcConfigurer {
+class OpenApiContractResources implements WebMvcConfigurer {
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         registry.addResourceHandler("/openapi.json").addResourceLocations("classpath:/openapi/");
