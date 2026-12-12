@@ -43,4 +43,8 @@ public class User {
 
     @Column(name = "school_id")
     UUID schoolId;
+
+    String passwordHash;
+
+    UUID authVersion;
 }

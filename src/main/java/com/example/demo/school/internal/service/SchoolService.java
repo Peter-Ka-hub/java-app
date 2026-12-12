@@ -3,13 +3,16 @@ package com.example.demo.school.internal.service;
 import com.example.demo.school.SchoolApi;
 import com.example.demo.school.internal.persistence.School;
 import com.example.demo.school.internal.persistence.SchoolRepository;
+import com.example.demo.shared.Actor;
 import com.example.demo.shared.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -19,39 +22,37 @@ public class SchoolService implements SchoolApi {
     private final SchoolRepository schools;
 
     @Override
-    public boolean exists(UUID schoolId) {
-        return schools.existsById(schoolId);
+    @Transactional
+    public void lock(UUID schoolId) {
+        schools.findForUpdate(schoolId).orElseThrow(() -> notFound(schoolId));
     }
 
-    public Page<SchoolData> findAll(Pageable pageable) {
-        return schools.findAll(pageable).map(SchoolService::toData);
+    public Page<SchoolData> findAll(Actor actor, Pageable pageable) {
+        SchoolData school = get(actor, actor.schoolId());
+        return new PageImpl<>(pageable.getOffset() == 0 ? List.of(school) : List.of(), pageable, 1);
     }
 
-    public SchoolData get(UUID id) {
-        return toData(findOrThrow(id));
+    public SchoolData get(Actor actor, UUID id) {
+        requireOwnSchool(actor, id);
+        return schools.findById(id).map(SchoolService::toData).orElseThrow(() -> notFound(id));
     }
 
     @Transactional
-    public SchoolData create(SchoolData data) {
-        School school = new School();
-        apply(school, data);
-        return toData(schools.save(school));
-    }
-
-    @Transactional
-    public SchoolData update(UUID id, SchoolData data) {
-        School school = findOrThrow(id);
+    public SchoolData update(Actor actor, UUID id, SchoolData data) {
+        requireOwnSchool(actor, id);
+        School school = schools.findForUpdate(id).orElseThrow(() -> notFound(id));
         apply(school, data);
         return toData(school);
     }
 
-    @Transactional
-    public void delete(UUID id) {
-        schools.delete(findOrThrow(id));
+    private static void requireOwnSchool(Actor actor, UUID id) {
+        if (!actor.schoolId().equals(id)) {
+            throw notFound(id);
+        }
     }
 
-    private School findOrThrow(UUID id) {
-        return schools.findById(id).orElseThrow(() -> new NotFoundException("School not found: " + id));
+    private static NotFoundException notFound(UUID id) {
+        return new NotFoundException("School not found: " + id);
     }
 
     private static void apply(School school, SchoolData data) {

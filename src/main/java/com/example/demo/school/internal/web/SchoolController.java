@@ -6,10 +6,10 @@ import com.example.demo.api.generated.model.SchoolRequest;
 import com.example.demo.api.generated.model.SchoolResponse;
 import com.example.demo.school.internal.service.SchoolService;
 import com.example.demo.school.internal.service.SchoolData;
+import com.example.demo.shared.CurrentActor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -20,10 +20,11 @@ import java.util.UUID;
 public class SchoolController implements SchoolsApi {
     private final SchoolService service;
     private final SchoolMapper mapper;
+    private final CurrentActor actor;
 
     @Override
     public ResponseEntity<SchoolPageResponse> findAllSchools(Integer page, Integer size) {
-        Page<SchoolData> result = service.findAll(PageRequest.of(page, size));
+        Page<SchoolData> result = service.findAll(actor.get(), PageRequest.of(page, size));
         return ResponseEntity.ok(new SchoolPageResponse()
                 .items(mapper.toResponseList(result.getContent()))
                 .page(result.getNumber())
@@ -34,23 +35,12 @@ public class SchoolController implements SchoolsApi {
 
     @Override
     public ResponseEntity<SchoolResponse> getSchoolById(UUID id) {
-        return ResponseEntity.ok(mapper.toResponse(service.get(id)));
-    }
-
-    @Override
-    public ResponseEntity<SchoolResponse> createSchool(SchoolRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(mapper.toResponse(service.create(mapper.toInput(request))));
+        return ResponseEntity.ok(mapper.toResponse(service.get(actor.get(), id)));
     }
 
     @Override
     public ResponseEntity<SchoolResponse> updateSchool(UUID id, SchoolRequest request) {
-        return ResponseEntity.ok(mapper.toResponse(service.update(id, mapper.toInput(request))));
+        return ResponseEntity.ok(mapper.toResponse(service.update(actor.get(), id, mapper.toInput(request))));
     }
 
-    @Override
-    public ResponseEntity<Void> deleteSchool(UUID id) {
-        service.delete(id);
-        return ResponseEntity.noContent().build();
-    }
 }

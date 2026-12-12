@@ -17,5 +17,7 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: gradle
-      - name: Run tests and package the application
-        run: ./gradlew clean check bootJar
+      - name: Check Docker availability for Testcontainers
+        run: docker info --format '{{.ServerVersion}}'
+      - name: Build and run all tests, including PostgreSQL integration tests
+        run: ./gradlew clean build

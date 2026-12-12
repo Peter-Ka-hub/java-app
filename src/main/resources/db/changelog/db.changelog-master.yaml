@@ -1,14 +1,8 @@
 databaseChangeLog:
-#  - preConditions:
-#      - onFail: CONTINUE
-#      - runningAs:
-#        username: liquibase
-
   - changeSet:
       id: 001-create-school-table
       author: peter
       labels: init
-      context: dev
       comment: Create school table
       changes:
         - createTable:
@@ -39,7 +33,6 @@ databaseChangeLog:
       id: 002-create-app-user-table
       author: peter
       labels: init
-      context: dev
       comment: Create user table
       changes:
         - createTable:
@@ -94,7 +87,6 @@ databaseChangeLog:
       id: 003-create-subject-table
       author: peter
       labels: init
-      context: dev
       comment: Create subject table
       changes:
         - createTable:
@@ -123,7 +115,6 @@ databaseChangeLog:
       id: 004-create-grade-table
       author: peter
       labels: init
-      context: dev
       comment: Create grade table
       changes:
         - createTable:
@@ -164,7 +155,6 @@ databaseChangeLog:
       id: 005-create-subject-students-table
       author: peter
       labels: init
-      context: dev
       comment: Create join table for subject students
       changes:
         - createTable:
@@ -196,3 +186,7 @@ databaseChangeLog:
             referencedTableName: app_user
             referencedColumnNames: id
             constraintName: fk_subject_students_user
+
+  - include:
+      file: db.changelog-security.sql
+      relativeToChangelogFile: true

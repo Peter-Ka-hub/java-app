@@ -1,40 +1,39 @@
 @host = http://localhost:8080
 
-### Ping
+### Public availability check
 GET {{host}}/api/ping
 
-### Create a school
-POST {{host}}/api/schools
+### Login as the school administrator
+POST {{host}}/api/auth/login
 Content-Type: application/json
 
-{
-  "name": "Szkoła Podstawowa nr 1",
-  "address": "ul. Szkolna 5, 00-001 Warszawa",
-  "dateOfConstruction": "2000-09-01",
-  "type": "PRIMARY"
-}
+{"email":"{{adminEmail}}","password":"{{adminPassword}}"}
 
-> {% client.global.set("schoolId", response.body.id); %}
+> {%
+  client.global.set("adminAccess", response.body.accessToken);
+  client.global.set("adminRefresh", response.body.refreshToken);
+%}
 
-### List schools
-GET {{host}}/api/schools?page=0&size=20
-
-### Get the school
-GET {{host}}/api/schools/{{schoolId}}
-
-### Update the school
-PUT {{host}}/api/schools/{{schoolId}}
+### Refresh the administrator session
+POST {{host}}/api/auth/refresh
 Content-Type: application/json
 
-{
-  "name": "Szkoła Podstawowa nr 1",
-  "address": "ul. Szkolna 7, 00-001 Warszawa",
-  "dateOfConstruction": "2000-09-01",
-  "type": "PRIMARY"
-}
+{"refreshToken":"{{adminRefresh}}"}
 
-### Create a teacher
+> {%
+  client.global.set("adminAccess", response.body.accessToken);
+  client.global.set("adminRefresh", response.body.refreshToken);
+%}
+
+### Get the school assigned to the administrator
+GET {{host}}/api/schools
+Authorization: Bearer {{adminAccess}}
+
+> {% client.global.set("schoolId", response.body.items[0].id); %}
+
+### Create the teacher
 POST {{host}}/api/users
+Authorization: Bearer {{adminAccess}}
 Content-Type: application/json
 
 {
@@ -43,13 +42,15 @@ Content-Type: application/json
   "email": "anna.nowak@example.org",
   "role": "TEACHER",
   "dateOfBirth": "1980-03-04",
-  "schoolId": "{{schoolId}}"
+  "schoolId": "{{schoolId}}",
+  "password": "{{teacherPassword}}"
 }
 
 > {% client.global.set("teacherId", response.body.id); %}
 
-### Create a student
+### Create the student
 POST {{host}}/api/users
+Authorization: Bearer {{adminAccess}}
 Content-Type: application/json
 
 {
@@ -58,32 +59,15 @@ Content-Type: application/json
   "email": "jan.kowalski@example.org",
   "role": "STUDENT",
   "dateOfBirth": "2012-01-15",
-  "schoolId": "{{schoolId}}"
+  "schoolId": "{{schoolId}}",
+  "password": "{{studentPassword}}"
 }
 
 > {% client.global.set("studentId", response.body.id); %}
 
-### List users
-GET {{host}}/api/users?page=0&size=20
-
-### Get the student
-GET {{host}}/api/users/{{studentId}}
-
-### Update the student
-PUT {{host}}/api/users/{{studentId}}
-Content-Type: application/json
-
-{
-  "firstName": "Jan",
-  "lastName": "Kowalski",
-  "email": "jan.k@example.org",
-  "role": "STUDENT",
-  "dateOfBirth": "2012-01-15",
-  "schoolId": "{{schoolId}}"
-}
-
 ### Create a subject with the student enrolled
 POST {{host}}/api/subjects
+Authorization: Bearer {{adminAccess}}
 Content-Type: application/json
 
 {
@@ -94,24 +78,17 @@ Content-Type: application/json
 
 > {% client.global.set("subjectId", response.body.id); %}
 
-### List subjects
-GET {{host}}/api/subjects?page=0&size=20
-
-### Get the subject
-GET {{host}}/api/subjects/{{subjectId}}
-
-### Update the subject
-PUT {{host}}/api/subjects/{{subjectId}}
+### Login as the teacher
+POST {{host}}/api/auth/login
 Content-Type: application/json
 
-{
-  "name": "Matematyka rozszerzona",
-  "teacherId": "{{teacherId}}",
-  "studentIds": ["{{studentId}}"]
-}
+{"email":"anna.nowak@example.org","password":"{{teacherPassword}}"}
 
-### Create a grade
+> {% client.global.set("teacherAccess", response.body.accessToken); %}
+
+### Create a grade as the subject teacher
 POST {{host}}/api/grades
+Authorization: Bearer {{teacherAccess}}
 Content-Type: application/json
 
 {
@@ -123,34 +100,38 @@ Content-Type: application/json
 
 > {% client.global.set("gradeId", response.body.id); %}
 
-### List grades
-GET {{host}}/api/grades?page=0&size=20
-
-### Get the grade
-GET {{host}}/api/grades/{{gradeId}}
-
-### Update the grade
-PUT {{host}}/api/grades/{{gradeId}}
+### Login as the student
+POST {{host}}/api/auth/login
 Content-Type: application/json
 
-{
-  "score": "A",
-  "dateOfScore": "2026-09-10",
-  "studentId": "{{studentId}}",
-  "subjectId": "{{subjectId}}"
-}
+{"email":"jan.kowalski@example.org","password":"{{studentPassword}}"}
+
+> {% client.global.set("studentAccess", response.body.accessToken); %}
+
+### List the student's grades
+GET {{host}}/api/grades?page=0&size=20
+Authorization: Bearer {{studentAccess}}
+
+### The student cannot delete a grade
+DELETE {{host}}/api/grades/{{gradeId}}
+Authorization: Bearer {{studentAccess}}
+
+### Health check as administrator
+GET {{host}}/actuator/health
+Authorization: Bearer {{adminAccess}}
 
 ### Delete the grade
 DELETE {{host}}/api/grades/{{gradeId}}
+Authorization: Bearer {{teacherAccess}}
 
 ### Delete the subject
 DELETE {{host}}/api/subjects/{{subjectId}}
+Authorization: Bearer {{adminAccess}}
 
 ### Delete the student
 DELETE {{host}}/api/users/{{studentId}}
+Authorization: Bearer {{adminAccess}}
 
 ### Delete the teacher
 DELETE {{host}}/api/users/{{teacherId}}
-
-### Delete the school
-DELETE {{host}}/api/schools/{{schoolId}}
+Authorization: Bearer {{adminAccess}}
